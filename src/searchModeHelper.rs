@@ -3,9 +3,9 @@
 
 use std::{env, io, path::{Path, PathBuf}, sync::{Mutex, OnceLock}};
 
-use csv::{ReaderBuilder, StringRecord};
+use phf::phf_map;
 
-use crate::{inputHelper::{get_button_pressed_char, is_button_pressed}, types::{RwrInfo, TextBlock}};
+use crate::{inputHelper::{get_button_pressed_char, is_button_pressed}, types::{rwr_info_lut, RwrInfo, TextBlock}};
 
 static SEARCH_STRING: OnceLock<Mutex<String>> = OnceLock::new();
 
@@ -13,72 +13,31 @@ fn get_search_string() -> &'static Mutex<String> {
     SEARCH_STRING.get_or_init(|| Mutex::new(String::new()))
 }
 
-fn find_first_rwr_code<P: AsRef<Path>>(
-    path: P,
-    needle: &str,
-    has_headers: bool,
-) -> csv::Result<Option<StringRecord>> {
+fn search_string_to_lookup_code(search_string: &str) -> String{
+    match search_string{
+        "2"   | "SA2"                   => "SA-2".to_string(),
+        "3"   | "SA3"                   => "SA-3".to_string(),
+        "5"   | "SA5"                   => "SA-5".to_string(),
+        "6"   | "SA6"                   => "SA-6".to_string(),
+        "8"   | "SA8"                   => "SA-8".to_string(),
+        "9"   | "SA9"                   => "SA-9".to_string(),
+        "10"  | "SA10"  | "BB" | "CS"   => "SA-10".to_string(),
+        "11"  | "SA11"  | "SD"          => "SA-11".to_string(),
+        "13"  | "SA13"                  => "SA-13".to_string(),
+        "15"  | "SA15"                  => "SA-15".to_string(),
+        "18"  | "SA18"                  => "SA-18".to_string(),
+        "19"  | "SA19"  | "S6"          => "SA-19".to_string(),
+        "24"  | "SA24"                  => "SA-24".to_string(),
+        "23"  | "ZSU23"                 => "ZSU-23".to_string(),
+        "234" | "ZSU234"| "A"           => "ZSU-23-4".to_string(),
+        "572" | "ZSU572"                => "ZSU-57-2".to_string(),
+        "GEPARD" | "GPRD" | "GE" | "GEP"=> "Gepard".to_string(),
+        "M163" | "163" | "M1"           => "M163".to_string(),
+        "M1097" | "1097" | "M10"        => "M1097".to_string(),
+        "MIM23" | "MIM" | "MIM2" | "MI" => "MIM-23".to_string(),
 
-    let exe = env::current_exe()?;
-    let dir = exe.parent()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::Other, "Executable has no parent"))?;
-
-    let csv_path = dir.join(path);
-
-    let mut rdr = ReaderBuilder::new()
-        .has_headers(has_headers)
-        .delimiter(b';')
-        .trim(csv::Trim::All)
-        .from_path(csv_path)?;
-
-
-    for rec in rdr.records() {
-        let rec = rec?;                    // parse the next row
-        if let Some(field) = rec.get(2) {  // third column is index 2
-            if field == needle {
-                return Ok(Some(rec));
-            }
-        }
+        _ => search_string.to_string(),
     }
-    Ok(None)
-}
-
-fn csv_line_to_rwr_info(csv_line: Result<Option<StringRecord>, csv::Error>)-> RwrInfo{
-    let mut result = RwrInfo {
-        abrv: String::new(),
-        nato_name: String::new(),
-        rwr_code: String::new(),
-        rng_nm: String::new(),
-        rng_km: String::new(),
-        alt_ft: String::new(),
-        alt_mtr: String::new(),
-        flr: String::new(),
-        chf: String::new(),
-        ecm: String::new(),
-        lock_time: String::new(),
-        guidance: String::new(),
-    };
-
-    match csv_line {
-        Ok(Some(rec)) => {
-            // Access by column index (0-based)
-            result.abrv = rec.get(0).unwrap_or("").to_string();
-            result.nato_name = rec.get(1).unwrap_or("").to_string();
-            result.rwr_code = rec.get(2).unwrap_or("").to_string();
-            result.rng_nm = rec.get(5).unwrap_or("").to_string();
-            result.rng_km = rec.get(6).unwrap_or("").to_string();
-            result.alt_ft = rec.get(7).unwrap_or("").to_string();
-            result.alt_mtr = rec.get(8).unwrap_or("").to_string();
-            result.flr = rec.get(9).unwrap_or("").to_string();
-            result.chf = rec.get(10).unwrap_or("").to_string();
-            result.ecm = rec.get(11).unwrap_or("").to_string();
-            result.lock_time = rec.get(11).unwrap_or("").to_string();
-            result.guidance = rec.get(12).unwrap_or("").to_string();
-        }
-        Ok(None) => println!("No match found."),
-        Err(e)    => eprintln!("Error: {e}"),
-    }
-    return result;
 }
 
 pub fn get_search_mode_disp()-> Vec<TextBlock>{
@@ -98,11 +57,8 @@ pub fn get_search_mode_disp()-> Vec<TextBlock>{
         search_string.push_str(&pressed_button);
     }
 
-
-
-    // getting csv lines
-    let csv_line = find_first_rwr_code("RWR.csv", &search_string, true);
-    let rwr_info = csv_line_to_rwr_info(csv_line);
+    let rwr_code = search_string_to_lookup_code(&search_string);
+    let rwr_info = rwr_info_lut(&rwr_code);
 
     // Just formatting shenanigans
     let abrv_string = String::from("Abrv: ") + &rwr_info.abrv + &" ".repeat(24-6-rwr_info.abrv.len()).as_str();
