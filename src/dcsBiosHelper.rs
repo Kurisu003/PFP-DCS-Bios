@@ -2,7 +2,7 @@
 #![allow(unused_parens)]
 
 
-use std::io::{ErrorKind, Read, Result};
+use std::io::{ErrorKind, Read, Result, Write};
 use std::net::TcpStream;
 use std::time::Duration;
 use once_cell::sync::Lazy;
@@ -56,7 +56,6 @@ fn update_vals(data: &[u8]) {
     }
 }
 
-
 pub fn read_stream() -> io::Result<()> {
     let mut stream = TcpStream::connect("127.0.0.1:7778")?;
     // Block up to 200 ms per read; if no data arrives, return TimedOut.
@@ -85,4 +84,24 @@ pub fn read_stream() -> io::Result<()> {
             }
         }
     }
+}
+
+pub fn send_button_press(button: &str){
+    let _ = send_message_to_dcsbios(&button);
+    sleep(Duration::from_millis(100));
+    let _ = send_message_to_dcsbios(&button);
+}
+
+pub fn send_button_state_press(state_1: &str, state_2: &str){
+    let _ = send_message_to_dcsbios(&state_1);
+    sleep(Duration::from_millis(100));
+    let _ = send_message_to_dcsbios(&state_2);
+}
+
+pub fn send_message_to_dcsbios(message: &str) -> io::Result<()> {
+    let mut stream = TcpStream::connect(("127.0.0.1", 7778))?;
+    stream.write_all(message.as_bytes())?;
+    stream.write_all(b"\n")?;
+    stream.flush()?;
+    Ok(())
 }

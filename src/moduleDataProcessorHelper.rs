@@ -1,6 +1,8 @@
 #![allow(non_snake_case)]
-use std::collections::HashMap;
-use crate::types::TextBlock;
+use std::{collections::HashMap, thread::sleep, time::Duration};
+use phf::phf_map;
+
+use crate::{dcsBiosHelper::{send_button_press, send_button_state_press, send_message_to_dcsbios}, inputHelper::is_button_pressed, types::TextBlock};
 
 
 fn get_value_by_address(values: &HashMap<u16, [u8; 2]>, address: u16) -> [u8; 2] {
@@ -110,6 +112,104 @@ pub fn get_A10C2_text(values: &HashMap<u16, [u8; 2]>) -> Vec<TextBlock>{
         }
     );
     return testVec;
+}
+
+pub fn handle_A10C2_input(){
+    let a10c2_button_keymappings: phf::Map<&'static str, &'static str> = phf_map! {
+        "INIT REF" => "CDU_SYS TOGGLE",
+        "RTE" => "CDU_NAV TOGGLE",
+        "CLB" => "CDU_WP TOGGLE",
+        "CRZ" => "CDU_OSET TOGGLE",
+        "DES" => "CDU_MK TOGGLE",
+        "PROG" => "CDU_FPM TOGGLE",
+        "L3"=>"CDU_LSK_3L TOGGLE",
+        "L4"=>"CDU_LSK_5L TOGGLE",
+        "L5"=>"CDU_LSK_7L TOGGLE",
+        "L6"=>"CDU_LSK_7L TOGGLE",
+        "R1"=>"CDU_PREV TOGGLE",
+        "R3"=>"CDU_LSK_3R TOGGLE",
+        "R4"=>"CDU_LSK_5R TOGGLE",
+        "R5"=>"CDU_LSK_7R TOGGLE",
+        "R6"=>"CDU_LSK_9R TOGGLE",
+        "."=>"CDU_POINT TOGGLE",
+        "/"=>"CDU_SLASH TOGGLE",
+        "A"=>"CDU_A TOGGLE",
+        "B"=>"CDU_B TOGGLE",
+        "C"=>"CDU_C TOGGLE",
+        "D"=>"CDU_D TOGGLE",
+        "E"=>"CDU_E TOGGLE",
+        "F"=>"CDU_F TOGGLE",
+        "G"=>"CDU_G TOGGLE",
+        "H"=>"CDU_H TOGGLE",
+        "I"=>"CDU_I TOGGLE",
+        "J"=>"CDU_J TOGGLE",
+        "K"=>"CDU_K TOGGLE",
+        "L"=>"CDU_L TOGGLE",
+        "M"=>"CDU_M TOGGLE",
+        "N"=>"CDU_N TOGGLE",
+        "O"=>"CDU_O TOGGLE",
+        "P"=>"CDU_P TOGGLE",
+        "Q"=>"CDU_Q TOGGLE",
+        "R"=>"CDU_R TOGGLE",
+        "S"=>"CDU_S TOGGLE",
+        "T"=>"CDU_T TOGGLE",
+        "U"=>"CDU_U TOGGLE",
+        "V"=>"CDU_V TOGGLE",
+        "W"=>"CDU_W TOGGLE",
+        "X"=>"CDU_X TOGGLE",
+        "Y"=>"CDU_Y TOGGLE",
+        "Z"=>"CDU_Z TOGGLE",
+        "1"=>"CDU_1 TOGGLE",
+        "2"=>"CDU_2 TOGGLE",
+        "3"=>"CDU_3 TOGGLE",
+        "4"=>"CDU_4 TOGGLE",
+        "5"=>"CDU_5 TOGGLE",
+        "6"=>"CDU_6 TOGGLE",
+        "7"=>"CDU_7 TOGGLE",
+        "8"=>"CDU_8 TOGGLE",
+        "9"=>"CDU_9 TOGGLE",
+        "0"=>"CDU_0 TOGGLE",
+        "SP"=>"CDU_SPC TOGGLE",
+        "DEL"=>"CDU_BCK TOGGLE",
+        "CLR"=>"CDU_CLR TOGGLE",
+    };
+
+    let a10c2_rocker_keymappings: phf::Map<&'static str, [&'static  str;2]> = phf_map! {
+        "L1" => ["CDU_SCROLL 0", "CDU_SCROLL 1"],
+        "L2" => ["CDU_SCROLL 2", "CDU_SCROLL 1"],
+        "PREV PAGE" => ["CDU_PG 2", "CDU_PG 1"],
+        "NEXT PAGE" => ["CDU_PG 0", "CDU_PG 1"],
+        "BRT+" => ["CDU_DATA 2", "CDU_DATA 1"],
+        "BRT-" => ["CDU_DATA 0", "CDU_DATA 1"],
+    };
+
+    let buttons = [
+        "L3", "L4", "L5", "L6", "R1", "R3", "R4", "R5", "R6", "INIT REF", "RTE", "CLB", "CRZ", "DES", "PROG", ".", "/", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "SP", "DEL", "CLR"
+    ];
+
+    let rockers = [
+        "L1", "L2", "PREV PAGE", "NEXT PAGE", "BRT+", "BRT-"
+    ];
+
+    for button in buttons{
+        if is_button_pressed(button){
+            let message = match a10c2_button_keymappings.get(button) {
+                Some(&i) => i,
+                None => panic!("Wrong A10 index"), // unknown button
+            };
+            send_button_press(message);
+        }
+    }
+
+    for rocker in rockers{
+        if is_button_pressed(rocker){
+            let message = match a10c2_rocker_keymappings.get(rocker) {
+                Some(&i) => i,
+                None => panic!("Wrong A10 index"), // unknown button
+            };
+            send_button_state_press(message[0], message[1]);
+        }
+    }
 }
 
 pub fn get_AH64D_text(values: &HashMap<u16, [u8;2]>)-> Vec<TextBlock>{

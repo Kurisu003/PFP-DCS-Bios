@@ -11,7 +11,7 @@ pub(crate) mod types;
 use crate::types::{TextBlock};
 use crate::writeHelper::{send_init_from_file, send_text_to_disp};
 use crate::dcsBiosHelper::{read_stream, get_map};
-use crate::moduleDataProcessorHelper::{get_A10C2_text, get_AH64D_text, get_AV8B_text, get_module_name};
+use crate::moduleDataProcessorHelper::{get_A10C2_text, get_AH64D_text, get_AV8B_text, get_module_name, handle_A10C2_input};
 use crate::inputHelper::{is_button_pressed, poll_nonblocking};
 use crate::searchModeHelper::{get_search_mode_disp};
 
@@ -54,8 +54,6 @@ pub fn find_device() -> Result<HidDevice> {
     Ok(device)
 }
 
-
-
 fn main() -> Result<()> {
     let write_device = find_device()?;
     let read_device = find_device()?;
@@ -83,7 +81,7 @@ fn main() -> Result<()> {
     let mut last_toggle = Instant::now() - Duration::from_millis(100);
     loop {
         // msb = mode switch button
-        let msb_pressed = is_button_pressed("INIT REF");
+        let msb_pressed = is_button_pressed("MENU");
         if (msb_pressed
             && last_toggle.elapsed() >= Duration::from_millis(100)) {
                 search_mode = !search_mode;
@@ -115,7 +113,6 @@ fn main() -> Result<()> {
                 };
                 guard.clone() // clones the whole HashMap
             };
-            // println!("{:?}",snapshot);
 
             // yes, I know this gets called every 10ms
             // yes, I know its not performant
@@ -124,6 +121,7 @@ fn main() -> Result<()> {
             let mut res: Vec<TextBlock> = Vec::new();
             if module_name.starts_with("A-10C_2"){
                 res = get_A10C2_text(&snapshot);
+                handle_A10C2_input();
             }
             else if(module_name.starts_with("AV8B")){
                 res = get_AV8B_text(&snapshot);
@@ -132,10 +130,9 @@ fn main() -> Result<()> {
                 res = get_AH64D_text(&snapshot);
             }
 
-
-            send_text_to_disp(&write_device, 0.01, &res);
+            // send_text_to_disp(&write_device, 0.01, &res);
+            send_text_to_disp(&write_device, 0.01,&res);
         }
-
 
         thread::sleep(Duration::from_millis(10));
     }

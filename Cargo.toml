@@ -1,5 +1,5 @@
 [package]
-name = "ufc_writer"
+name = "pfp_writer"
 version = "0.1.0"
 edition = "2021"
 
