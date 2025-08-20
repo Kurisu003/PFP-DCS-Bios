@@ -61,22 +61,22 @@ pub fn get_search_mode_disp()-> Vec<TextBlock>{
     let rwr_info = rwr_info_lut(&rwr_code);
 
     // Just formatting shenanigans
-    let abrv_string = String::from("Abrv: ") + &rwr_info.abrv + &" ".repeat(24-6-rwr_info.abrv.len()).as_str();
-    let nato_string = String::from("Nato: ") + &rwr_info.nato_name + &" ".repeat(24-6-rwr_info.nato_name.len()).as_str();
-    let rwr_string = String::from("Rwr: ") + &rwr_info.rwr_code + &" ".repeat(24-5-rwr_info.rwr_code.len()).as_str();
-    let rng_nm_string = String::from("NM: ") + &rwr_info.rng_nm + &" ".repeat(24-4-rwr_info.rng_nm.len()).as_str();
-    let alt_ft_string = String::from("Alt Feet: ") + &rwr_info.alt_ft + &" ".repeat(24-10-rwr_info.alt_ft.len()).as_str();
-    let flr_string = String::from("Flare: ") + &rwr_info.flr + &" ".repeat(24-7-rwr_info.flr.len()).as_str();
-    let chf_string = String::from("Chaff: ") + &rwr_info.chf + &" ".repeat(24-7-rwr_info.chf.len()).as_str();
+    let abrv_string = String::from("ABRV: ") + &rwr_info.abrv + &" ".repeat(24-6-rwr_info.abrv.len()).as_str();
+    let nato_string = String::from("NATO: ") + &rwr_info.nato_name + &" ".repeat(24-6-rwr_info.nato_name.len()).as_str();
+    let rwr_string = String::from("RWR: ") + &rwr_info.rwr_code + &" ".repeat(24-5-rwr_info.rwr_code.len()).as_str();
+    let rng_nm_string = String::from("RNG NM: ") + &rwr_info.rng_nm + &" ".repeat(24-8-rwr_info.rng_nm.len()).as_str();
+    let alt_ft_string = String::from("ALT FT: ") + &rwr_info.alt_ft + &" ".repeat(24-8-rwr_info.alt_ft.len()).as_str();
+    let flr_string = String::from("FLARE: ") + &rwr_info.flr + &" ".repeat(24-7-rwr_info.flr.len()).as_str();
+    let chf_string = String::from("CHAFF: ") + &rwr_info.chf + &" ".repeat(24-7-rwr_info.chf.len()).as_str();
     let ecm_string = String::from("ECM: ") + &rwr_info.ecm + &" ".repeat(24-5-rwr_info.ecm.len()).as_str();
-    let lock_time_string = String::from("Lock time: ") + &rwr_info.lock_time + &" ".repeat(24-11-rwr_info.lock_time.len()).as_str();
-    let guidance_string = String::from("Guidance: ") + &rwr_info.guidance + &" ".repeat(24-10-rwr_info.guidance.len()).as_str();
+    let lock_time_string = String::from("LOCK TIME: ") + &rwr_info.lock_time + &" ".repeat(24-11-rwr_info.lock_time.len()).as_str();
+    let guidance_string = String::from("GUIDANCE: ") + &rwr_info.guidance + &" ".repeat(24-10-rwr_info.guidance.len()).as_str();
 
     let final_string = abrv_string + &nato_string + &rwr_string + &rng_nm_string + &alt_ft_string + &flr_string + &chf_string + &ecm_string + &lock_time_string +&guidance_string;
 
     res.push(
         TextBlock {
-            text: String::from("Search String: ") + search_string.as_str() + " ".repeat(9-search_string.len()).as_str(),
+            text: String::from("SEARCH STRING: ") + search_string.as_str() + " ".repeat(9-search_string.len()).as_str(),
             bg: (String::from("black")),
             fg: (String::from("green"))
         }

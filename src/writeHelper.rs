@@ -1,7 +1,9 @@
 #![allow(non_snake_case)]
 use anyhow::{ Context, Result };
 use hidapi::{ HidDevice };
-use std::thread;
+use std::fs::File;
+use std::io::{self, BufRead, BufReader};
+use std::thread::{self, sleep};
 use std::time::Duration;
 use maplit::hashmap;
 
@@ -132,67 +134,70 @@ pub fn send_text_to_disp(device: &HidDevice,write_delay: f32, blocks: &Vec<TextB
     }
 }
 
-pub fn send_init_from_file(device: &HidDevice, init_path: &str, delay_secs: f32) -> Result<usize> {
-    use std::fs::File;
-    use std::io::{ BufRead, BufReader };
-    use regex::Regex;
+pub fn send_init_from_file(device: &HidDevice, init_path: &str, delay_secs: f32) {
+    let file = match File::open(init_path) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("Failed to open '{}': {}", init_path, e);
+            return;
+        }
+    };
 
-    let list_re = Regex::new(r"\[\s*(.*?)\s*\]")?;
-    let byte_re = Regex::new(r"(0x[0-9A-Fa-f]+|\d+)")?;
-
-    let file = File::open(init_path).with_context(|| format!("Failed to open {}", init_path))?;
     let reader = BufReader::new(file);
+    let delay = Duration::from_secs_f32(delay_secs.max(0.0));
 
-    let mut sent = 0usize;
-    for raw in reader.lines() {
-        let line = raw?;
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
+    for (lineno, line_res) in reader.lines().enumerate() {
+        let line_no = lineno + 1;
+        let line = match line_res {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("Line {}: read error: {}", line_no, e);
+                continue;
+            }
+        };
+
+        // Strip comments and whitespace.
+        let trimmed = line.split('#').next().unwrap_or("").trim();
+        if trimmed.is_empty() {
+            continue; // skip blank/comment-only lines
+        }
+
+        // Remove all whitespace to allow "AA BB CC" or "AABBCC" styles.
+        let hex: String = trimmed.split_whitespace().collect();
+
+        if hex.len() % 2 != 0 {
+            eprintln!("Line {}: odd number of hex digits: '{}'", line_no, trimmed);
             continue;
         }
 
-        let pkt_opt = parse_write_line(line, &list_re, &byte_re)?;
-        if let Some(mut pkt) = pkt_opt {
-            if PREPEND_REPORT_ID_00 && pkt.first().copied().unwrap_or(0xff) != 0x00 {
-                pkt.insert(0, 0x00);
-            }
-            if let Some(n) = PAD_TO_LEN {
-                if pkt.len() < n {
-                    pkt.resize(n, 0x00);
+        // Convert hex string to bytes.
+        let mut bytes = Vec::with_capacity(hex.len() / 2);
+        let mut bad_pair = false;
+        for i in (0..hex.len()).step_by(2) {
+            match u8::from_str_radix(&hex[i..i + 2], 16) {
+                Ok(b) => bytes.push(b),
+                Err(e) => {
+                    eprintln!(
+                        "Line {}: invalid hex pair '{}': {}",
+                        line_no,
+                        &hex[i..i + 2],
+                        e
+                    );
+                    bad_pair = true;
+                    break;
                 }
             }
-
-            let n = device.write(&pkt)?;
-            // println!("Wrote {:>3} bytes: {:02X?}", n, &pkt);
-            sent += 1;
-            thread::sleep(Duration::from_secs_f32(delay_secs));
         }
-    }
-    Ok(sent)
-}
+        if bad_pair {
+            continue;
+        }
 
-fn parse_write_line(
-    line: &str,
-    list_re: &regex::Regex,
-    byte_re: &regex::Regex
-) -> Result<Option<Vec<u8>>> {
-    let m = if let Some(m) = list_re.captures(line) {
-        m
-    } else {
-        return Ok(None);
-    };
-    let body = m.get(1).unwrap().as_str();
+        // Send to the HID device.
+        if let Err(e) = device.write(&bytes) {
+            eprintln!("Line {}: HID write failed: {}", line_no, e);
+        }
 
-    let mut out: Vec<u8> = Vec::new();
-    for cap in byte_re.captures_iter(body) {
-        let token = cap.get(1).unwrap().as_str();
-        let v = if token.starts_with("0x") || token.starts_with("0X") {
-            u16::from_str_radix(&token[2..], 16)?
-        } else {
-            token.parse::<u16>()?
-        };
-        anyhow::ensure!(v <= 255, "Byte out of range 0..255: {}", v);
-        out.push(v as u8);
+        // Required delay after every send.
+        sleep(delay);
     }
-    Ok(Some(out))
 }

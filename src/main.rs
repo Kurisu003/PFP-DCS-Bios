@@ -11,7 +11,7 @@ pub(crate) mod types;
 use crate::types::{TextBlock};
 use crate::writeHelper::{send_init_from_file, send_text_to_disp};
 use crate::dcsBiosHelper::{read_stream, get_map};
-use crate::moduleDataProcessorHelper::{get_A10C2_text, get_AH64D_text, get_AV8B_text, get_module_name, handle_A10C2_input};
+use crate::moduleDataProcessorHelper::{get_A10C2_text, get_AH64D_text, get_AV8B_text, get_module_name, handle_A10C2_input, handle_AH64D_input};
 use crate::inputHelper::{is_button_pressed, poll_nonblocking};
 use crate::searchModeHelper::{get_search_mode_disp};
 
@@ -24,8 +24,8 @@ use std::time::{Duration, Instant};
 
 const VID: u16 = 0x4098;
 const PID: u16 = 0xbb35; // from your enumeration
-const WRITE_DELAY_S: f32 = 0.001;
-const INIT_PATH: &str = "init.txt";
+const WRITE_DELAY_S: f32 = 0.005;
+const INIT_PATH: &str = "output4.txt";
 
 pub fn find_device() -> Result<HidDevice> {
     let hid_api = HidApi::new().context("Failed to initialize HID API")?;
@@ -54,13 +54,17 @@ pub fn find_device() -> Result<HidDevice> {
     Ok(device)
 }
 
+
 fn main() -> Result<()> {
     let write_device = find_device()?;
     let read_device = find_device()?;
 
     // Sends init package from file
-    let count = send_init_from_file(&write_device, INIT_PATH, WRITE_DELAY_S)?;
-    println!("Sent {} init packets to {:04X}:{:04X} from {}", count, VID, PID, INIT_PATH);
+    send_init_from_file(&write_device, INIT_PATH, WRITE_DELAY_S);
+    println!("Sent init packets to {:04X}:{:04X} from {}", VID, PID, INIT_PATH);
+
+    // let test = vec![TextBlock{ text: "Auvwxyz".to_string(), bg: "black".to_string(), fg: "white".to_string() }];
+    // send_text_to_disp(&write_device, WRITE_DELAY_S,&test);
 
     // Spawn background thread for DCS_Bios
     thread::spawn(|| {
@@ -128,6 +132,7 @@ fn main() -> Result<()> {
             }
             else if(module_name.starts_with("AH-64D_BLK_II")){
                 res = get_AH64D_text(&snapshot);
+                handle_AH64D_input(&snapshot);
             }
 
             // send_text_to_disp(&write_device, 0.01, &res);

@@ -25,14 +25,14 @@ fn addrs_to_65k_num_as_string(values: &HashMap<u16, [u8; 2]>, adrs: Vec<u16>) ->
 fn map_byte_to_char(b: u8) -> char {
     match b {
         0xB0 => '.',                 // custom mapping
-        0xA1 => ']',                 // custom mapping
-        0xAB => '<',                 // custom mapping
-        0xBB => '>',                 // custom mapping
-        0xA9 => '@',                 // custom mapping
+        0xA1 => 'x',                 // custom mapping
+        0xAB => 'y',                 // custom mapping
+        0xBB => 'z',                 // custom mapping
+        0xA9 => 'u',                 // custom mapping
         0xAE => '^',                 // custom mapping
         0xB6 => '_',                 // custom mapping
         0xB1 => '~',                 // custom mapping
-        0x20..=0x7E => b as char,    // printable ASCII
+        0x20..=0x7E => b.to_ascii_uppercase() as char,    // printable ASCII
         _ => '?',                    // fallback for non-ASCII bytes
     }
 }
@@ -125,7 +125,7 @@ pub fn handle_A10C2_input(){
         "L3"=>"CDU_LSK_3L TOGGLE",
         "L4"=>"CDU_LSK_5L TOGGLE",
         "L5"=>"CDU_LSK_7L TOGGLE",
-        "L6"=>"CDU_LSK_7L TOGGLE",
+        "L6"=>"CDU_LSK_9L TOGGLE",
         "R1"=>"CDU_PREV TOGGLE",
         "R3"=>"CDU_LSK_3R TOGGLE",
         "R4"=>"CDU_LSK_5R TOGGLE",
@@ -212,10 +212,80 @@ pub fn handle_A10C2_input(){
     }
 }
 
-pub fn get_AH64D_text(values: &HashMap<u16, [u8;2]>)-> Vec<TextBlock>{
+pub fn handle_AH64D_input(values: &HashMap<u16, [u8; 2]>){
+    let is_cpg = AH64D_isCpg(values);
 
+    let ah64d_pilot_kdu_keymappings: phf::Map<&'static str, &'static str> = phf_map! {
+        "EXEC" => "_KU_EXEC TOGGLE",
+        "."=>"_KU_DOT TOGGLE",
+        "+-"=>"_KU_SIGN TOGGLE",
+        "/"=>"_KU_SLASH TOGGLE",
+        "A"=>"_KU_A TOGGLE",
+        "B"=>"_KU_B TOGGLE",
+        "C"=>"_KU_C TOGGLE",
+        "D"=>"_KU_D TOGGLE",
+        "E"=>"_KU_E TOGGLE",
+        "F"=>"_KU_F TOGGLE",
+        "G"=>"_KU_G TOGGLE",
+        "H"=>"_KU_H TOGGLE",
+        "I"=>"_KU_I TOGGLE",
+        "J"=>"_KU_J TOGGLE",
+        "K"=>"_KU_K TOGGLE",
+        "L"=>"_KU_L TOGGLE",
+        "M"=>"_KU_M TOGGLE",
+        "N"=>"_KU_N TOGGLE",
+        "O"=>"_KU_O TOGGLE",
+        "P"=>"_KU_P TOGGLE",
+        "Q"=>"_KU_Q TOGGLE",
+        "R"=>"_KU_R TOGGLE",
+        "S"=>"_KU_S TOGGLE",
+        "T"=>"_KU_T TOGGLE",
+        "U"=>"_KU_U TOGGLE",
+        "V"=>"_KU_V TOGGLE",
+        "W"=>"_KU_W TOGGLE",
+        "X"=>"_KU_X TOGGLE",
+        "Y"=>"_KU_Y TOGGLE",
+        "Z"=>"_KU_Z TOGGLE",
+        "1"=>"_KU_1 TOGGLE",
+        "2"=>"_KU_2 TOGGLE",
+        "3"=>"_KU_3 TOGGLE",
+        "4"=>"_KU_4 TOGGLE",
+        "5"=>"_KU_5 TOGGLE",
+        "6"=>"_KU_6 TOGGLE",
+        "7"=>"_KU_7 TOGGLE",
+        "8"=>"_KU_8 TOGGLE",
+        "9"=>"_KU_9 TOGGLE",
+        "0"=>"_KU_0 TOGGLE",
+        "SP"=>"_KU_SPC TOGGLE",
+        "DEL"=>"_KU_BKS TOGGLE",
+        "CLR"=>"_KU_CLR TOGGLE",
+        "NEXT PAGE"=>"_KU_RIGHT TOGGLE",
+        "PREV PAGE"=>"_KU_LEFT TOGGLE",
+    };
+
+    let buttons = [".", "/", "+-", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "SP", "DEL", "CLR", "PREV PAGE", "NEXT PAGE", "EXEC"
+    ];
+
+    let prefix = if (is_cpg) {"CPG"} else {"PLT"};
+
+    for button in buttons{
+        if is_button_pressed(button){
+            let message = match ah64d_pilot_kdu_keymappings.get(button) {
+                Some(&i) => i,
+                None => panic!("Wrong AH64D index"), // unknown button
+            };
+            send_button_press(&format!("{prefix}{message}"));
+        }
+    }
+}
+
+fn AH64D_isCpg(values:&HashMap<u16, [u8;2]>)->bool{
+    return (u16::from_le_bytes(get_value_by_address(values, 0x8750))&0x0100) == 256;
+}
+
+pub fn get_AH64D_text(values: &HashMap<u16, [u8;2]>)-> Vec<TextBlock>{
     // checks
-    let is_cpg = (u16::from_le_bytes(get_value_by_address(values, 0x8750))&0x0100) == 256;
+    let is_cpg = AH64D_isCpg(values);
     let own_kdu_adr: u16 = if is_cpg {0x80ac} else {0x808e};
     let other_kdu_adr: u16 = if !is_cpg {0x80ac} else {0x808e};
     let mut adv_string = String::new();
